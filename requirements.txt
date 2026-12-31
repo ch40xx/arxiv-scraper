@@ -1,0 +1,7 @@
+scrapy>=2.13
+python-dotenv
+langchain-classic
+langchain-community
+langchain-openrouter
+langchain-text-splitters
+pypdf

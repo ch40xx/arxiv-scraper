@@ -39,28 +39,10 @@ class ArxivPDFSpider(scrapy.Spider):
         self.logger.info(f"Found {len(rows)} PDFs to download.")
 
         for paper_id, title, pdf_url in rows:
-            yield scrapy.Request(
-                url=pdf_url,
-                callback=self.parse_pdf,
-                meta={"paper_id": paper_id, "title": title},
-                errback=self.handle_error,
-                dont_filter=True,
-            )
+            # The files pipeline downloads file_urls itself
+            yield PDFItem(paper_id=paper_id, title=title, file_urls=[pdf_url])
 
-    def parse_pdf(self, response):
-        item = PDFItem()
-        item["paper_id"] = response.meta["paper_id"]
-        item["title"] = response.meta["title"]
-        item["file_urls"] = [response.url]
-
-        self.logger.info(f"Yielding PDF: {item['title'][:70]}...")
-        yield item
-
-    def handle_error(self, failure):
-        paper_id = failure.request.meta.get("paper_id", "unknown")
-        self.logger.error(f"Failed to download PDF {paper_id}: {failure.value}")
-
-    def close_spider(self, reason):
+    def closed(self, reason):
         if hasattr(self, 'conn'):
             self.conn.close()
             self.logger.info("Database connection closed.")
