@@ -15,7 +15,7 @@ python pdf_sumry.py                                        # summarise a PDF on 
 ```
 
 The queue is a small database, `papers.db`, that remembers what has been downloaded. Files go to `downloads/`.
-Requests are spaced 5 to 10 seconds apart to be polite to arXiv.
+Requests are spaced out to be polite to arXiv: about 5 seconds apart for PDFs and 10 for the rest.
 
 The two summary scripts read a `.env` file:
 
