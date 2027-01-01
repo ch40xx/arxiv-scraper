@@ -1,6 +1,8 @@
-import scrapy
 import sqlite3
 from datetime import datetime
+from urllib.parse import quote
+
+import scrapy
 
 
 class ArxivCoordinator(scrapy.Spider):
@@ -38,11 +40,14 @@ class ArxivCoordinator(scrapy.Spider):
         self.conn.commit()
 
     async def start(self):
+        words = getattr(self, "query", "").split()
+        if not words:
+            raise ValueError('Say what to search for: scrapy crawl arxiv_coordi -a query="your topic"')
+        search = "+AND+".join(f"all:{quote(word, safe='')}" for word in words)
+
         self.open_spider()
 
-        query = getattr(self, 'query')
-
-        url = (f"https://export.arxiv.org/api/query?search_query=all:{query.replace(' ','+AND+all:')}&start=0&max_results=25&sortBy=submittedDate&sortOrder=descending")
+        url = (f"https://export.arxiv.org/api/query?search_query={search}&start=0&max_results=25&sortBy=submittedDate&sortOrder=descending")
 
         yield scrapy.Request(url,self.parse)
 
@@ -51,6 +56,9 @@ class ArxivCoordinator(scrapy.Spider):
 
         for entry in response.xpath("//entry"):
             abs_url = entry.xpath("id/text()").get()
+            if "/abs/" not in abs_url:  # arXiv reports a bad search as an entry
+                self.logger.error(f"arXiv: {entry.xpath('summary/text()').get()}")
+                continue
             paper_id = abs_url.split("/abs/")[-1]
             title = entry.xpath("title/text()").get(default="").strip()
             abstract = entry.xpath("summary/text()").get().strip()
@@ -82,13 +90,13 @@ class ArxivCoordinator(scrapy.Spider):
 
         current_page = int(response.url.split("start=")[1].split("&")[0])
         next_page = current_page + 25
-        if next_page <= self.MAXCOUNT:
+        if next_page < self.MAXCOUNT and response.xpath("//entry"):
             url = response.url.replace(f"start={current_page}",f"start={next_page}")
             yield scrapy.Request(url, callback=self.parse)
-        else:
-            self.close_spider()
 
-    def close_spider(self):
+    def closed(self, reason):
+        if not hasattr(self, "conn"):
+            return
         total = self.cur.execute(
             "SELECT COUNT(*) FROM paper_queue"
         ).fetchone()[0]

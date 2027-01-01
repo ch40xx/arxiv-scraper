@@ -2,7 +2,6 @@ import os
 import sqlite3
 from dotenv import load_dotenv
 from langchain_openrouter import ChatOpenRouter
-from langchain_community.docstore.document import Document
 from langchain_classic.chains.summarize import load_summarize_chain
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
@@ -22,6 +21,7 @@ class PaperAgent:
         )
 
     def fetch_paper_from_db(self, paper_title=None):
+        """Find a paper by title, or the newest one (arXiv ids start with year and month)."""
         try:
             conn = sqlite3.connect(os.getenv('DB_PATH'))
             cursor = conn.cursor()
@@ -29,7 +29,7 @@ class PaperAgent:
             if paper_title:
                 cursor.execute("SELECT abstract FROM paper_queue WHERE title LIKE ?", (f'%{paper_title}%',))
             else:
-                cursor.execute("SELECT abstract FROM paper_queue LIMIT 1")
+                cursor.execute("SELECT abstract FROM paper_queue ORDER BY paper_id GLOB '[0-9]*' DESC, paper_id DESC LIMIT 1")
                 
             row = cursor.fetchone()
             conn.close()

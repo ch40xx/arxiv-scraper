@@ -1,7 +1,6 @@
-import os
 import scrapy
 import sqlite3
-from datetime import datetime
+from pathlib import Path
 
 class HTMLSpider(scrapy.Spider):
     name = "html_spider"
@@ -33,8 +32,9 @@ class HTMLSpider(scrapy.Spider):
     def parse_html(self, response):
         paper_id = response.meta['paper_id'] 
 
-        os.makedirs(self.SAVE_DIR, exist_ok=True)
+        # Old ids contain a slash, such as hep-th/9901001v1
         filepath = f"{self.SAVE_DIR}/{paper_id}.html"
+        Path(filepath).parent.mkdir(parents=True, exist_ok=True)
 
         with open(filepath, "wb") as f:
             f.write(response.body)
